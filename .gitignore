@@ -1,0 +1,26 @@
+# Environment & secrets
+pkm-srs-bot/.env
+pkm-srs-bot/secrets/
+
+# Personal data
+pkm-srs-bot/data/
+pkm-srs-bot/logs/
+pkm-srs-bot/bot_output.log
+
+# Vendored dependencies (use requirements.txt instead)
+pkm-srs-bot/deps/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Claude Code local settings
+.claude/
+
+# Windows artifacts
+nul
+
+# Windows launcher scripts (contain local paths)
+*.vbs
+*.bat

@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PKM-SRS Bot | Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg: #0a0a0a;
+            --card: #111111;
+            --card-border: #1e1e1e;
+            --cyan: #00e5ff;
+            --cyan-dim: #00a5b8;
+            --cyan-glow: rgba(0, 229, 255, 0.15);
+            --green: #00e676;
+            --green-dim: rgba(0, 230, 118, 0.15);
+            --red: #ff1744;
+            --red-dim: rgba(255, 23, 68, 0.15);
+            --yellow: #ffab00;
+            --text: #e0e0e0;
+            --text-dim: #6b6b6b;
+            --mono: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', 'Consolas', monospace;
+            --sans: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: var(--sans);
+            min-height: 100vh;
+            padding: 0;
+        }
+
+        /* ── Header ── */
+        .header {
+            background: linear-gradient(135deg, #0d0d0d 0%, #0a1218 100%);
+            border-bottom: 1px solid var(--card-border);
+            padding: 20px 32px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--cyan);
+            font-family: var(--mono);
+            letter-spacing: -0.5px;
+        }
+
+        .logo span {
+            color: var(--text-dim);
+            font-weight: 400;
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+            font-family: var(--mono);
+            letter-spacing: 0.5px;
+            transition: all 0.3s ease;
+        }
+
+        .status-badge.online {
+            background: var(--green-dim);
+            color: var(--green);
+            border: 1px solid rgba(0, 230, 118, 0.3);
+        }
+
+        .status-badge.offline {
+            background: var(--red-dim);
+            color: var(--red);
+            border: 1px solid rgba(255, 23, 68, 0.3);
+        }
+
+        .status-badge.connecting {
+            background: rgba(255, 171, 0, 0.15);
+            color: var(--yellow);
+            border: 1px solid rgba(255, 171, 0, 0.3);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .status-badge.online .status-dot {
+            background: var(--green);
+            box-shadow: 0 0 8px var(--green);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .status-badge.offline .status-dot {
+            background: var(--red);
+        }
+
+        .status-badge.connecting .status-dot {
+            background: var(--yellow);
+            animation: pulse 1s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; box-shadow: 0 0 8px currentColor; }
+            50% { opacity: 0.5; box-shadow: 0 0 16px currentColor; }
+        }
+
+        .server-time {
+            color: var(--text-dim);
+            font-size: 12px;
+            font-family: var(--mono);
+        }
+
+        /* ── Main Layout ── */
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 24px 32px;
+        }
+
+        /* ── Controls ── */
+        .controls {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .btn {
+            padding: 12px 32px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            font-family: var(--sans);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            letter-spacing: 0.3px;
+        }
+
+        .btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .btn-start {
+            background: rgba(0, 230, 118, 0.12);
+            color: var(--green);
+            border: 1px solid rgba(0, 230, 118, 0.25);
+        }
+
+        .btn-start:hover:not(:disabled) {
+            background: rgba(0, 230, 118, 0.2);
+            box-shadow: 0 0 20px rgba(0, 230, 118, 0.15);
+        }
+
+        .btn-stop {
+            background: rgba(255, 23, 68, 0.12);
+            color: var(--red);
+            border: 1px solid rgba(255, 23, 68, 0.25);
+        }
+
+        .btn-stop:hover:not(:disabled) {
+            background: rgba(255, 23, 68, 0.2);
+            box-shadow: 0 0 20px rgba(255, 23, 68, 0.15);
+        }
+
+        .btn-refresh {
+            background: rgba(0, 229, 255, 0.08);
+            color: var(--cyan);
+            border: 1px solid rgba(0, 229, 255, 0.2);
+            margin-left: auto;
+            padding: 12px 20px;
+        }
+
+        .btn-refresh:hover:not(:disabled) {
+            background: rgba(0, 229, 255, 0.15);
+        }
+
+        .btn-shutdown {
+            background: rgba(255, 171, 0, 0.1);
+            color: var(--yellow);
+            border: 1px solid rgba(255, 171, 0, 0.25);
+            padding: 12px 20px;
+        }
+
+        .btn-shutdown:hover:not(:disabled) {
+            background: rgba(255, 171, 0, 0.2);
+            box-shadow: 0 0 20px rgba(255, 171, 0, 0.15);
+        }
+
+        .btn .icon {
+            font-size: 16px;
+        }
+
+        /* ── Section Titles ── */
+        .section-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--cyan);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-bottom: 14px;
+            font-family: var(--mono);
+        }
+
+        /* ── Component Cards Grid ── */
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 12px;
+            margin-bottom: 28px;
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            padding: 18px 20px;
+            transition: border-color 0.2s ease;
+        }
+
+        .card:hover {
+            border-color: rgba(0, 229, 255, 0.2);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .card-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-dim);
+            font-family: var(--mono);
+        }
+
+        .card-status {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-family: var(--mono);
+            font-weight: 600;
+        }
+
+        .card-status.ok {
+            background: var(--green-dim);
+            color: var(--green);
+        }
+
+        .card-status.err {
+            background: var(--red-dim);
+            color: var(--red);
+        }
+
+        .card-status.warn {
+            background: rgba(255, 171, 0, 0.15);
+            color: var(--yellow);
+        }
+
+        .card-value {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text);
+            word-break: break-all;
+        }
+
+        .card-value.mono {
+            font-family: var(--mono);
+            font-size: 14px;
+        }
+
+        .card-sub {
+            font-size: 12px;
+            color: var(--text-dim);
+            margin-top: 4px;
+        }
+
+        /* ── Log Viewer ── */
+        .log-section {
+            margin-top: 4px;
+        }
+
+        .log-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+        }
+
+        .log-viewer {
+            background: #080808;
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            padding: 16px;
+            max-height: 360px;
+            overflow-y: auto;
+            font-family: var(--mono);
+            font-size: 12px;
+            line-height: 1.7;
+        }
+
+        .log-line {
+            padding: 2px 0;
+            border-bottom: 1px solid #111;
+        }
+
+        .log-line:last-child {
+            border-bottom: none;
+        }
+
+        .log-line .ts {
+            color: var(--text-dim);
+        }
+
+        .log-line .lvl-info {
+            color: var(--cyan);
+        }
+
+        .log-line .lvl-error {
+            color: var(--red);
+        }
+
+        .log-line .lvl-warning {
+            color: var(--yellow);
+        }
+
+        .log-line .msg {
+            color: var(--text);
+        }
+
+        .log-empty {
+            color: var(--text-dim);
+            font-style: italic;
+            text-align: center;
+            padding: 20px;
+        }
+
+        /* ── Disconnected Overlay ── */
+        .disconnected-banner {
+            background: rgba(255, 23, 68, 0.08);
+            border: 1px solid rgba(255, 23, 68, 0.2);
+            border-radius: 10px;
+            padding: 20px 24px;
+            margin-bottom: 24px;
+            display: none;
+            text-align: center;
+        }
+
+        .disconnected-banner.show {
+            display: block;
+        }
+
+        .disconnected-banner h3 {
+            color: var(--red);
+            font-size: 15px;
+            margin-bottom: 8px;
+        }
+
+        .disconnected-banner p {
+            color: var(--text-dim);
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .disconnected-banner code {
+            background: #1a1a1a;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-family: var(--mono);
+            font-size: 12px;
+            color: var(--cyan);
+        }
+
+        /* ── PID Tag ── */
+        .pid-tag {
+            font-family: var(--mono);
+            font-size: 12px;
+            color: var(--text-dim);
+            margin-left: 8px;
+        }
+
+        /* ── Scrollbar ── */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #444; }
+
+        /* ── Loading spinner ── */
+        .spinner {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2px solid transparent;
+            border-top-color: currentColor;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <div class="header">
+        <div class="header-left">
+            <div class="logo">PKM-SRS <span>Bot</span></div>
+            <div id="statusBadge" class="status-badge connecting">
+                <span class="status-dot"></span>
+                <span id="statusText">CONNECTING</span>
+                <span id="pidTag" class="pid-tag"></span>
+            </div>
+        </div>
+        <div id="serverTime" class="server-time"></div>
+    </div>
+
+    <div class="container">
+
+        <!-- Disconnected Banner -->
+        <div id="disconnectedBanner" class="disconnected-banner">
+            <h3>Dashboard Server Not Running</h3>
+            <p>
+                The dashboard needs the local API server to communicate with the bot.<br>
+                Run <code>dashboard.bat</code> to start everything, or manually run:<br>
+                <code>python dashboard_server.py</code>
+            </p>
+        </div>
+
+        <!-- Controls -->
+        <div class="controls">
+            <button id="btnStart" class="btn btn-start" onclick="startBot()" disabled>
+                <span class="icon">&#9654;</span> Start Bot
+            </button>
+            <button id="btnStop" class="btn btn-stop" onclick="stopBot()" disabled>
+                <span class="icon">&#9632;</span> Stop Bot
+            </button>
+            <button id="btnRefresh" class="btn btn-refresh" onclick="fetchStatus()">
+                <span class="icon">&#8635;</span> Refresh
+            </button>
+            <button id="btnShutdown" class="btn btn-shutdown" onclick="shutdownDashboard()">
+                <span class="icon">&#9211;</span> Shutdown
+            </button>
+        </div>
+
+        <!-- Component Cards -->
+        <div class="section-title">Components</div>
+        <div class="cards-grid">
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-label">Bot Process</span>
+                    <span id="cardBotStatus" class="card-status err">STOPPED</span>
+                </div>
+                <div id="cardBotValue" class="card-value">Not running</div>
+                <div id="cardBotSub" class="card-sub">--</div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-label">Active Model</span>
+                    <span id="cardModelStatus" class="card-status warn">--</span>
+                </div>
+                <div id="cardModelValue" class="card-value mono">--</div>
+                <div class="card-sub">LLM for question gen & intent detection</div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-label">Telegram Connection</span>
+                    <span id="cardTelegramStatus" class="card-status err">--</span>
+                </div>
+                <div id="cardTelegramValue" class="card-value">--</div>
+                <div id="cardTelegramSub" class="card-sub">Last successful poll</div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-label">Scheduler</span>
+                    <span id="cardSchedulerStatus" class="card-status warn">--</span>
+                </div>
+                <div id="cardSchedulerValue" class="card-value">--</div>
+                <div class="card-sub">Evening check-in time</div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-label">Obsidian Vault</span>
+                    <span id="cardVaultStatus" class="card-status err">--</span>
+                </div>
+                <div id="cardVaultValue" class="card-value mono" style="font-size:12px;">--</div>
+                <div id="cardVaultSub" class="card-sub">Note source</div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-label">Google Sheets</span>
+                    <span id="cardSheetStatus" class="card-status warn">--</span>
+                </div>
+                <div id="cardSheetValue" class="card-value mono" style="font-size:12px;">--</div>
+                <div class="card-sub">Study tracking spreadsheet</div>
+            </div>
+        </div>
+
+        <!-- Logs -->
+        <div class="log-section">
+            <div class="log-header">
+                <div class="section-title" style="margin-bottom:0;">Recent Logs</div>
+            </div>
+            <div id="logViewer" class="log-viewer">
+                <div class="log-empty">Waiting for connection...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API = "http://localhost:8500";
+        let isConnected = false;
+        let refreshInterval = null;
+
+        // ── Fetch Status ──
+        async function fetchStatus() {
+            try {
+                const res = await fetch(`${API}/api/status`, { signal: AbortSignal.timeout(3000) });
+                const data = await res.json();
+
+                isConnected = true;
+                document.getElementById("disconnectedBanner").classList.remove("show");
+                updateUI(data);
+            } catch (e) {
+                isConnected = false;
+                document.getElementById("disconnectedBanner").classList.add("show");
+                setDisconnectedState();
+            }
+        }
+
+        // ── Update UI ──
+        function updateUI(data) {
+            const badge = document.getElementById("statusBadge");
+            const statusText = document.getElementById("statusText");
+            const pidTag = document.getElementById("pidTag");
+            const btnStart = document.getElementById("btnStart");
+            const btnStop = document.getElementById("btnStop");
+
+            // Status badge
+            if (data.running) {
+                badge.className = "status-badge online";
+                statusText.textContent = "RUNNING";
+                pidTag.textContent = `PID ${data.pid}`;
+                btnStart.disabled = true;
+                btnStop.disabled = false;
+            } else {
+                badge.className = "status-badge offline";
+                statusText.textContent = "STOPPED";
+                pidTag.textContent = "";
+                btnStart.disabled = false;
+                btnStop.disabled = true;
+            }
+
+            // Server time
+            document.getElementById("serverTime").textContent = data.server_time || "";
+
+            // Bot Process card
+            const botStatus = document.getElementById("cardBotStatus");
+            const botValue = document.getElementById("cardBotValue");
+            const botSub = document.getElementById("cardBotSub");
+            if (data.running) {
+                botStatus.className = "card-status ok";
+                botStatus.textContent = "RUNNING";
+                botValue.textContent = `PID ${data.pid}`;
+                botSub.textContent = data.last_activity ? `Last activity: ${data.last_activity}` : "Active";
+            } else {
+                botStatus.className = "card-status err";
+                botStatus.textContent = "STOPPED";
+                botValue.textContent = "Not running";
+                botSub.textContent = data.last_activity ? `Last seen: ${data.last_activity}` : "--";
+            }
+
+            // Model card
+            const modelVal = data.config?.active_model || "unknown";
+            document.getElementById("cardModelValue").textContent = modelVal;
+            document.getElementById("cardModelStatus").className = "card-status ok";
+            document.getElementById("cardModelStatus").textContent = "SET";
+
+            // Telegram card
+            const lastPoll = data.last_telegram_poll;
+            const telegramStatus = document.getElementById("cardTelegramStatus");
+            const telegramValue = document.getElementById("cardTelegramValue");
+            if (lastPoll && data.running) {
+                telegramStatus.className = "card-status ok";
+                telegramStatus.textContent = "CONNECTED";
+                telegramValue.textContent = lastPoll;
+            } else if (lastPoll) {
+                telegramStatus.className = "card-status warn";
+                telegramStatus.textContent = "LAST SEEN";
+                telegramValue.textContent = lastPoll;
+            } else {
+                telegramStatus.className = "card-status err";
+                telegramStatus.textContent = "NO DATA";
+                telegramValue.textContent = "No polls recorded";
+            }
+
+            // Scheduler card
+            const checkinTime = data.env?.checkin_time || "22:00";
+            document.getElementById("cardSchedulerValue").textContent = checkinTime;
+            document.getElementById("cardSchedulerStatus").className = data.running ? "card-status ok" : "card-status warn";
+            document.getElementById("cardSchedulerStatus").textContent = data.running ? "ACTIVE" : "IDLE";
+
+            // Vault card
+            const vaultPath = data.env?.obsidian_vault_path || "--";
+            const vaultOk = data.env?.vault_accessible;
+            document.getElementById("cardVaultValue").textContent = vaultPath;
+            document.getElementById("cardVaultStatus").className = vaultOk ? "card-status ok" : "card-status err";
+            document.getElementById("cardVaultStatus").textContent = vaultOk ? "ACCESSIBLE" : "NOT FOUND";
+            document.getElementById("cardVaultSub").textContent = vaultOk ? "Note source" : "Path not accessible";
+
+            // Sheets card
+            const sheetId = data.env?.google_sheet_id || "--";
+            document.getElementById("cardSheetValue").textContent = sheetId;
+            document.getElementById("cardSheetStatus").className = sheetId && sheetId !== "--" ? "card-status ok" : "card-status err";
+            document.getElementById("cardSheetStatus").textContent = sheetId && sheetId !== "--" ? "CONFIGURED" : "MISSING";
+
+            // Logs
+            renderLogs(data.logs || []);
+        }
+
+        // ── Render Logs ──
+        function renderLogs(logs) {
+            const viewer = document.getElementById("logViewer");
+
+            if (!logs.length) {
+                viewer.innerHTML = '<div class="log-empty">No log entries found</div>';
+                return;
+            }
+
+            viewer.innerHTML = logs.map(line => {
+                // Parse: "2026-02-25 23:36:33,208 | __main__ | INFO | Starting..."
+                const match = line.match(/^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}),?\d*\s*\|\s*\S+\s*\|\s*(\w+)\s*\|\s*(.+)$/);
+                if (match) {
+                    const [, ts, level, msg] = match;
+                    const lvlClass = level === "ERROR" ? "lvl-error" : level === "WARNING" ? "lvl-warning" : "lvl-info";
+                    return `<div class="log-line"><span class="ts">${ts}</span> <span class="${lvlClass}">${level}</span> <span class="msg">${escapeHtml(msg)}</span></div>`;
+                }
+                return `<div class="log-line"><span class="msg">${escapeHtml(line)}</span></div>`;
+            }).join("");
+
+            // Auto-scroll to bottom
+            viewer.scrollTop = viewer.scrollHeight;
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+
+        // ── Disconnected State ──
+        function setDisconnectedState() {
+            const badge = document.getElementById("statusBadge");
+            badge.className = "status-badge connecting";
+            document.getElementById("statusText").textContent = "NO SERVER";
+            document.getElementById("pidTag").textContent = "";
+            document.getElementById("btnStart").disabled = true;
+            document.getElementById("btnStop").disabled = true;
+            document.getElementById("serverTime").textContent = "";
+        }
+
+        // ── Start Bot ──
+        async function startBot() {
+            const btn = document.getElementById("btnStart");
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span> Starting...';
+
+            try {
+                const res = await fetch(`${API}/api/start`, { method: "POST" });
+                const data = await res.json();
+
+                if (data.success) {
+                    // Wait a moment for process to fully start, then refresh
+                    setTimeout(fetchStatus, 2000);
+                } else {
+                    alert(data.message || "Failed to start bot");
+                    btn.disabled = false;
+                }
+            } catch (e) {
+                alert("Could not connect to dashboard server");
+                btn.disabled = false;
+            }
+
+            btn.innerHTML = '<span class="icon">&#9654;</span> Start Bot';
+        }
+
+        // ── Stop Bot ──
+        async function stopBot() {
+            const btn = document.getElementById("btnStop");
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span> Stopping...';
+
+            try {
+                const res = await fetch(`${API}/api/stop`, { method: "POST" });
+                const data = await res.json();
+
+                if (data.success) {
+                    setTimeout(fetchStatus, 1500);
+                } else {
+                    alert(data.message || "Failed to stop bot");
+                    btn.disabled = false;
+                }
+            } catch (e) {
+                alert("Could not connect to dashboard server");
+                btn.disabled = false;
+            }
+
+            btn.innerHTML = '<span class="icon">&#9632;</span> Stop Bot';
+        }
+
+        // ── Shutdown Dashboard ──
+        async function shutdownDashboard() {
+            if (!confirm("Shut down the dashboard server? This will also stop the bot if running.")) return;
+
+            const btn = document.getElementById("btnShutdown");
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span> Shutting down...';
+
+            try {
+                await fetch(`${API}/api/shutdown`, { method: "POST" });
+            } catch (e) {
+                // Expected — server dies before response completes
+            }
+
+            clearInterval(refreshInterval);
+            document.getElementById("statusBadge").className = "status-badge offline";
+            document.getElementById("statusText").textContent = "SHUT DOWN";
+            document.getElementById("pidTag").textContent = "";
+            document.getElementById("btnStart").disabled = true;
+            document.getElementById("btnStop").disabled = true;
+        }
+
+        // ── Init ──
+        fetchStatus();
+        refreshInterval = setInterval(fetchStatus, 3000);
+    </script>
+</body>
+</html>
