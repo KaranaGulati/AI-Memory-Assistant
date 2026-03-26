@@ -10,6 +10,7 @@ from telegram.ext import ContextTypes
 
 from bot import messages
 from config import load_env_settings
+from core.messenger import send_proactive_message
 from sheets.reader import get_due_notes, get_overdue_notes
 from core.nl_router import add_to_history
 from models.schedule_plan import DailySchedulePlan, ScheduledSlot
@@ -19,9 +20,8 @@ logger = logging.getLogger(__name__)
 # Default reminder times when Master doesn't respond
 DEFAULT_TIMES = ["09:00", "12:00", "15:00", "18:00", "20:00"]
 
-# Quiet hours: reminders between 00:00 and 06:00 are pushed to 06:00
-QUIET_START = 0   # midnight
-QUIET_END = 6     # 6 AM
+# Quiet hours constants — imported from the single source of truth
+from core.messenger import QUIET_START, QUIET_END
 
 
 def parse_time(time_str: str) -> tuple[int, int] | None:
@@ -221,23 +221,10 @@ async def send_reminder(context: ContextTypes.DEFAULT_TYPE):
 
     msg += "\n\nOr tell me to reschedule if now is not a good time."
 
-    try:
-        await context.bot.send_message(
-            chat_id=settings.your_telegram_chat_id,
-            text=msg,
-            parse_mode="Markdown",
-        )
-    except Exception as e:
-        if "parse" in str(e).lower() or "can't" in str(e).lower():
-            logger.warning("Reminder Markdown failed: %s", e)
-            # L3 fix: also remove escaped markers (\*) to avoid stray backslashes
-            plain_msg = msg.replace("\\*", "").replace("*", "").replace("\\_", "").replace("_", "")
-            await context.bot.send_message(
-                chat_id=settings.your_telegram_chat_id,
-                text=plain_msg,
-            )
-        else:
-            raise
+    sent = await send_proactive_message(
+        context.bot, settings.your_telegram_chat_id, msg,
+    )
 
-    add_to_history("assistant", msg)
+    if sent:
+        add_to_history("assistant", msg)
     logger.info("Smart reminder sent for '%s'.", note_name)

@@ -8,6 +8,7 @@ from datetime import date
 
 from config import load_env_settings, load_intensive_folders, save_intensive_folders
 from core.intensive import cleanup_intensive_folder
+from core.messenger import send_proactive_message
 from bot import messages
 
 logger = logging.getLogger(__name__)
@@ -47,10 +48,10 @@ async def intensive_expiry_check_job(context):
             changed = True
 
             try:
-                await context.bot.send_message(
-                    chat_id=settings.your_telegram_chat_id,
-                    text=messages.intensive_exam_expired(folder["folder_name"]),
-                    parse_mode="Markdown",
+                await send_proactive_message(
+                    context.bot,
+                    settings.your_telegram_chat_id,
+                    messages.intensive_exam_expired(folder["folder_name"]),
                 )
                 logger.info(
                     "Sent intensive expiry notification for '%s'.",
@@ -85,15 +86,13 @@ async def intensive_expiry_check_job(context):
                     )
 
                     try:
-                        await context.bot.send_message(
-                            chat_id=settings.your_telegram_chat_id,
-                            text=(
-                                f"Master, since I did not hear back, I have automatically "
-                                f"cleaned up the *{folder['folder_name']}* intensive folder. "
-                                f"All notes have been marked as mastered.\n\n"
-                                f"If this was premature, let me know and I can re-register it."
-                            ),
-                            parse_mode="Markdown",
+                        await send_proactive_message(
+                            context.bot,
+                            settings.your_telegram_chat_id,
+                            f"Master, since I did not hear back, I have automatically "
+                            f"cleaned up the *{folder['folder_name']}* intensive folder. "
+                            f"All notes have been marked as mastered.\n\n"
+                            f"If this was premature, let me know and I can re-register it.",
                         )
                     except Exception as e:
                         logger.warning("Could not send auto-cleanup notification: %s", e)

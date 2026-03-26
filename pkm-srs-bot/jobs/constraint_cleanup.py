@@ -4,6 +4,7 @@ import logging
 from datetime import date
 
 from config import load_constraints, save_constraints, load_env_settings
+from core.messenger import send_proactive_message
 
 logger = logging.getLogger(__name__)
 
@@ -67,9 +68,9 @@ async def constraint_cleanup_job(context):
                     f"{items}\n\n"
                     f"Your schedule is now more flexible."
                 )
-            await context.bot.send_message(
-                chat_id=settings.your_telegram_chat_id,
-                text=msg,
+            await send_proactive_message(
+                context.bot, settings.your_telegram_chat_id, msg,
+                parse_mode=None,
             )
         except Exception as e:
             logger.warning("Could not notify about constraint cleanup: %s", e)

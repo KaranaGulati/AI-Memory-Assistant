@@ -14,8 +14,8 @@ from datetime import date, datetime, timedelta
 from telegram.ext import ContextTypes
 
 from bot import messages
-from bot.messages import _safe_msg
 from config import load_env_settings
+from core.messenger import send_proactive_message, is_quiet_hours
 from core.proactive_scheduler import (
     load_scheduler_state,
     mark_awake,
@@ -33,20 +33,15 @@ from core.nl_router import add_to_history
 logger = logging.getLogger(__name__)
 
 
-QUIET_START = 0   # midnight
-QUIET_END = 6     # 6 AM
-
-
 async def hourly_scheduler_check(context: ContextTypes.DEFAULT_TYPE):
     """Main hourly job — proactively manages the user's study schedule."""
     settings = load_env_settings()
     chat_id = settings.your_telegram_chat_id
     sheet_id = settings.google_sheet_id
 
-    # ── Hard quiet hours: never send messages between midnight and 6 AM ──
-    current_hour = datetime.now().hour
-    if QUIET_START <= current_hour < QUIET_END:
-        logger.info("Hourly check: quiet hours (%d:00), skipping.", current_hour)
+    # ── Quiet hours enforced centrally via core.messenger ──
+    if is_quiet_hours():
+        logger.info("Hourly check: quiet hours, skipping.")
         return
 
     state = load_scheduler_state()
@@ -144,17 +139,5 @@ async def hourly_scheduler_check(context: ContextTypes.DEFAULT_TYPE):
 async def _safe_send(
     context: ContextTypes.DEFAULT_TYPE, chat_id: int, text: str,
 ):
-    """Send message with Markdown, falling back to plain on parse errors.
-    Automatically splits long messages to stay within Telegram's 4096-char limit."""
-    for chunk in _safe_msg(text):
-        try:
-            await context.bot.send_message(
-                chat_id=chat_id, text=chunk, parse_mode="Markdown",
-            )
-        except Exception as e:
-            if "parse" in str(e).lower() or "can't" in str(e).lower():
-                logger.warning("Hourly check Markdown failed: %s", e)
-                plain = chunk.replace("\\*", "").replace("*", "").replace("\\_", "").replace("_", "")
-                await context.bot.send_message(chat_id=chat_id, text=plain)
-            else:
-                raise
+    """Delegate to centralized messenger (quiet hours + Markdown fallback)."""
+    await send_proactive_message(context.bot, chat_id, text)

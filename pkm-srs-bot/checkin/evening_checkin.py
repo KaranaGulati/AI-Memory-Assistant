@@ -18,7 +18,8 @@ from telegram import Bot
 from telegram.ext import ContextTypes
 
 from bot import messages
-from bot.messages import escape_md, _safe_msg
+from bot.messages import escape_md
+from core.messenger import send_proactive_message
 from config import load_env_settings, load_intensive_folders
 from sheets.reader import get_due_notes, get_overdue_notes, get_note_history
 from core.retention import estimate_retention, retention_urgency_label
@@ -211,8 +212,13 @@ async def evening_checkin_job(context: ContextTypes.DEFAULT_TYPE):
         _save_checkin_state()  # Bug #12: persist
 
         text = messages.evening_checkin(all_due_names)
-        for chunk in _safe_msg(text):
-            await bot.send_message(chat_id=chat_id, text=chunk, parse_mode="Markdown")
+        sent = await send_proactive_message(bot, chat_id, text)
+
+        if not sent:
+            logger.info("Evening check-in suppressed by quiet hours.")
+            _checkin_state["awaiting_response"] = False
+            _save_checkin_state()
+            return
 
         # Create preliminary plan for tomorrow so it's ready when user wakes up
         try:
@@ -230,10 +236,9 @@ async def evening_checkin_job(context: ContextTypes.DEFAULT_TYPE):
         logger.error("Evening check-in failed: %s", e)
         _checkin_state["awaiting_response"] = False  # Don't get stuck
         _save_checkin_state()  # Bug #12: persist
-        await bot.send_message(
-            chat_id=chat_id,
-            text=messages.generic_error(f"Evening check-in error: {e}"),
-            parse_mode="Markdown",
+        await send_proactive_message(
+            bot, chat_id,
+            messages.generic_error(f"Evening check-in error: {e}"),
         )
 
 
@@ -255,14 +260,14 @@ async def evening_followup_job(context: ContextTypes.DEFAULT_TYPE):
 
     settings = load_env_settings()
     chat_id = settings.your_telegram_chat_id
-    bot: Bot = context.bot
 
-    await bot.send_message(
-        chat_id=chat_id,
-        text=messages.evening_followup(),
-        parse_mode="Markdown",
+    sent = await send_proactive_message(
+        context.bot, chat_id, messages.evening_followup(),
     )
-    logger.info("Evening follow-up sent.")
+    if sent:
+        logger.info("Evening follow-up sent.")
+    else:
+        logger.info("Evening follow-up suppressed by quiet hours.")
 
 
 async def evening_default_job(context: ContextTypes.DEFAULT_TYPE):
@@ -275,8 +280,9 @@ async def evening_default_job(context: ContextTypes.DEFAULT_TYPE):
 
     # Don't disturb user while asleep
     from core.proactive_scheduler import is_user_awake
-    if not is_user_awake():
-        logger.info("Evening default job skipped — user is asleep.")
+    from core.messenger import is_quiet_hours as _is_quiet
+    if not is_user_awake() or _is_quiet():
+        logger.info("Evening default job skipped — user asleep or quiet hours.")
         _checkin_state["awaiting_response"] = False
         _save_checkin_state()  # Bug #12: persist
         return
@@ -319,10 +325,10 @@ async def _send_default_confirmation(context: ContextTypes.DEFAULT_TYPE):
     """Send the default schedule confirmation message."""
     settings = load_env_settings()
     slots = context.job.data
-    await context.bot.send_message(
-        chat_id=settings.your_telegram_chat_id,
-        text=messages.evening_default_scheduled(slots),
-        parse_mode="Markdown",
+    await send_proactive_message(
+        context.bot,
+        settings.your_telegram_chat_id,
+        messages.evening_default_scheduled(slots),
     )
 
 

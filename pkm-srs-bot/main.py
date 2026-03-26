@@ -50,6 +50,7 @@ from bot.handlers import (
 )
 from bot import messages
 from bot.messages import _safe_msg
+from core.messenger import send_proactive_message
 from checkin.evening_checkin import (
     evening_checkin_job,
     evening_followup_job,
@@ -912,23 +913,14 @@ async def _dispatch_action(action: dict, user_text: str, update, context, settin
                     "\n\nOr tell me to reschedule if now is not a good time."
                 )
 
-                try:
-                    await ctx.bot.send_message(
-                        chat_id=s.your_telegram_chat_id,
-                        text=msg,
-                        parse_mode="Markdown",
-                    )
-                except Exception as e:
-                    if "parse" in str(e).lower() or "can't" in str(e).lower():
-                        logger.warning("Revision reminder Markdown failed: %s", e)
-                        await ctx.bot.send_message(
-                            chat_id=s.your_telegram_chat_id,
-                            text=msg.replace("*", ""),
-                        )
-                    else:
-                        raise
-                add_to_history("assistant", msg)
-                logger.info("Revision reminder sent for: %s", note_name)
+                sent = await send_proactive_message(
+                    ctx.bot, s.your_telegram_chat_id, msg,
+                )
+                if sent:
+                    add_to_history("assistant", msg)
+                    logger.info("Revision reminder sent for: %s", note_name)
+                else:
+                    logger.info("Revision reminder suppressed (quiet hours): %s", note_name)
 
             job_name = f"revision_reminder_{datetime.now().timestamp()}"
             context.job_queue.run_once(
@@ -956,22 +948,11 @@ async def _dispatch_action(action: dict, user_text: str, update, context, settin
                 s = load_env_settings()  # Fresh settings, not stale closure
                 # Remove from persistent store after firing
                 remove_reminder(job_name=ctx.job.name)
-                try:
-                    await ctx.bot.send_message(
-                        chat_id=s.your_telegram_chat_id,
-                        text=msg_text,
-                        parse_mode="Markdown",
-                    )
-                except Exception as e:
-                    if "parse" in str(e).lower() or "can't" in str(e).lower():
-                        logger.warning("Custom reminder Markdown failed: %s", e)
-                        await ctx.bot.send_message(
-                            chat_id=s.your_telegram_chat_id,
-                            text=msg_text,
-                        )
-                    else:
-                        raise
-                add_to_history("assistant", f"[Reminder] {msg_text}")
+                sent = await send_proactive_message(
+                    ctx.bot, s.your_telegram_chat_id, msg_text,
+                )
+                if sent:
+                    add_to_history("assistant", f"[Reminder] {msg_text}")
                 logger.info("Custom reminder sent: %s", msg_text[:50])
 
             job_name = f"custom_reminder_{datetime.now().timestamp()}"
@@ -1581,20 +1562,11 @@ def main():
                         f"Would you like to start now? "
                         f"Just say yes or use /revise {_name}"
                     )
-                    try:
-                        await ctx.bot.send_message(
-                            chat_id=s.your_telegram_chat_id,
-                            text=text, parse_mode="Markdown",
-                        )
-                    except Exception as e:
-                        if "parse" in str(e).lower() or "can't" in str(e).lower():
-                            await ctx.bot.send_message(
-                                chat_id=s.your_telegram_chat_id,
-                                text=text.replace("*", ""),
-                            )
-                        else:
-                            raise
-                    add_to_history("assistant", text)
+                    sent = await send_proactive_message(
+                        ctx.bot, s.your_telegram_chat_id, text,
+                    )
+                    if sent:
+                        add_to_history("assistant", text)
                     # Bug #21 fix: clean fired reminder from persistent store
                     remove_reminder(note_name=_name)
 
@@ -1610,20 +1582,11 @@ def main():
                 _c_job_name = r.get("job_name", f"restored_custom_{datetime.now().timestamp()}")
                 async def _restored_custom(ctx, _msg=msg, _jname=_c_job_name):
                     s = load_env_settings()
-                    try:
-                        await ctx.bot.send_message(
-                            chat_id=s.your_telegram_chat_id,
-                            text=_msg, parse_mode="Markdown",
-                        )
-                    except Exception as e:
-                        if "parse" in str(e).lower() or "can't" in str(e).lower():
-                            await ctx.bot.send_message(
-                                chat_id=s.your_telegram_chat_id,
-                                text=_msg,
-                            )
-                        else:
-                            raise
-                    add_to_history("assistant", f"[Reminder] {_msg}")
+                    sent = await send_proactive_message(
+                        ctx.bot, s.your_telegram_chat_id, _msg,
+                    )
+                    if sent:
+                        add_to_history("assistant", f"[Reminder] {_msg}")
                     # Bug #21 fix: clean fired reminder from persistent store
                     remove_reminder(job_name=_jname)
 
